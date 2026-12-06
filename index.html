@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Baseplate Runner</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3f5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    #hud { position: fixed; left: 16px; bottom: 16px; padding: 10px 14px; border-radius: 10px;
+           background: rgba(15, 22, 32, .62); color: #eaf1f8; font-size: 13px; line-height: 1.6; pointer-events: none;
+           backdrop-filter: blur(6px); transition: opacity .4s; }
+    #hud b { display: inline-block; min-width: 54px; color: #fff; }
+    #fps { position: fixed; right: 12px; top: 10px; color: rgba(20, 30, 45, .7); font: 12px ui-monospace, monospace; pointer-events: none; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+               background: #0f1620; color: #eaf1f8; transition: opacity .5s; z-index: 5; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    #bar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #26323f; overflow: hidden; }
+    #bar > i { display: block; height: 100%; width: 0%; background: #6cb4ff; transition: width .2s; }
+    #msg { font-size: 14px; opacity: .8; }
+    #err { color: #ff8a8a; max-width: 80vw; text-align: center; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="loading"><div style="font-size:20px;font-weight:600">Baseplate Runner</div><div id="bar"><i></i></div><div id="msg">Loading…</div><div id="err"></div></div>
+  <div id="hud">
+    <div><b>W A S D</b> move</div>
+    <div><b>Space</b> jump</div>
+    <div><b>Mouse</b> look (click to capture, Esc to release)</div>
+  </div>
+  <div id="fps"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
