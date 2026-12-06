@@ -60,6 +60,21 @@ export const BONE_MAP = (() => {
   return m;
 })();
 
+// Which bone each bone points towards; used to align the two rigs' rest directions.
+const CHILD = {
+  Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head',
+  LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1',
+  RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1',
+  LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase',
+  RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase',
+};
+for (const S of ['Left', 'Right']) {
+  for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) {
+    CHILD[`${S}Hand${f}1`] = `${S}Hand${f}2`;
+    CHILD[`${S}Hand${f}2`] = `${S}Hand${f}3`;
+  }
+}
+
 const targetName = (base) => norm(`DEF-${base}_Male_Rig`);
 
 /** Collect {key, target, source?} pairs; key is the Mixamo name. */
@@ -189,6 +204,18 @@ export function retargetMixamo({ targetRoot, sourceRoot, clip, name, fps = 30, k
   const tgtHipsY = new THREE.Vector3().setFromMatrixPosition(hips.target.matrixWorld).y;
   const scale = tgtHipsY / srcRestHipsY;
 
+  // The two rigs don't rest in exactly the same pose (e.g. arm angles). For every bone, find the rotation that
+  // turns the target's rest direction (towards its child bone) onto the source's, so motion transfers correctly.
+  const byKey = new Map(pairs.map((p) => [p.key, p]));
+  const dirTo = (a, b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(a.matrixWorld)).normalize();
+  const restFix = new Map();
+  for (const pr of pairs) {
+    const c = byKey.get(CHILD[pr.key]);
+    const q = new THREE.Quaternion();
+    if (c) q.setFromUnitVectors(dirTo(pr.target, c.target), dirTo(pr.source, c.source));
+    restFix.set(pr.target, q);
+  }
+
   const mixer = new THREE.AnimationMixer(sourceRoot);
   const action = mixer.clipAction(clip);
   action.play();
@@ -218,7 +245,7 @@ export function retargetMixamo({ targetRoot, sourceRoot, clip, name, fps = 30, k
     frameFn: (f, t, pr, delta) => {
       worldQuat(pr.source, srcQ);
       inv.copy(srcRestQ.get(pr.source)).invert();
-      delta.copy(srcQ).multiply(inv);
+      delta.copy(srcQ).multiply(inv).multiply(restFix.get(pr.target));
     },
     hipsFn: !keepHipsY ? null : (f) => {
       const dy = rawDy();
