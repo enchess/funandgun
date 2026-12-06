@@ -266,17 +266,27 @@ export function retargetMixamo({ targetRoot, sourceRoot, clip, name, fps = 30, k
  */
 export function makeIdleClip(targetRoot, { duration = 3, fps = 30 } = {}) {
   const DRIVEN = new Set(['Hips', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine2']);
-  const pairs = buildPairs(targetRoot, null).filter((p) => DRIVEN.has(p.key));
-  const Z = new THREE.Vector3(0, 0, 1);
+  const all = buildPairs(targetRoot, null);
+  const pairs = all.filter((p) => DRIVEN.has(p.key));
   const X = new THREE.Vector3(1, 0, 0);
-  const armDown = 1.25; // radians below the T-pose
-  const qArmL = new THREE.Quaternion().setFromAxisAngle(Z, -armDown);
-  const qArmR = new THREE.Quaternion().setFromAxisAngle(Z, armDown);
-  const qShL = new THREE.Quaternion().setFromAxisAngle(Z, -0.12);
-  const qShR = new THREE.Quaternion().setFromAxisAngle(Z, 0.12);
-  const bend = new THREE.Quaternion().setFromAxisAngle(X, -0.3); // elbows bend forward
-  const qForeL = bend.clone().multiply(qArmL);
-  const qForeR = bend.clone().multiply(qArmR);
+  targetRoot.updateMatrixWorld(true);
+  const pos = (key) => new THREE.Vector3().setFromMatrixPosition(all.find((p) => p.key === key).target.matrixWorld);
+
+  // Work out, from the actual bone directions, how to swing each arm so it hangs down at the side.
+  const arm = {};
+  for (const [S, sign] of [['Left', 1], ['Right', -1]]) {
+    const restUpper = pos(`${S}ForeArm`).sub(pos(`${S}Arm`)).normalize();
+    const restFore = pos(`${S}Hand`).sub(pos(`${S}ForeArm`)).normalize();
+    const hangUpper = new THREE.Vector3(sign * 0.12, -1, -0.02).normalize();      // slightly away from the body
+    const qUpper = new THREE.Quaternion().setFromUnitVectors(restUpper, hangUpper);
+    // forearm: follows the upper arm, then bends a little forward at the elbow
+    const hangFore = new THREE.Vector3(sign * 0.08, -1, 0.3).normalize();
+    const qFore = new THREE.Quaternion().setFromUnitVectors(restFore, hangFore);
+    arm[`${S}Arm`] = qUpper;
+    arm[`${S}ForeArm`] = qFore;
+  }
+  const qShL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.06);
+  const qShR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.06);
   const w = (2 * Math.PI) / duration;
 
   return bake({
@@ -286,10 +296,7 @@ export function makeIdleClip(targetRoot, { duration = 3, fps = 30 } = {}) {
       switch (pr.key) {
         case 'LeftShoulder': delta.copy(qShL); break;
         case 'RightShoulder': delta.copy(qShR); break;
-        case 'LeftArm': delta.copy(qArmL); break;
-        case 'RightArm': delta.copy(qArmR); break;
-        case 'LeftForeArm': delta.copy(qForeL); break;
-        case 'RightForeArm': delta.copy(qForeR); break;
+        case 'LeftArm': case 'RightArm': case 'LeftForeArm': case 'RightForeArm': delta.copy(arm[pr.key]); break;
         case 'Spine2': delta.setFromAxisAngle(X, Math.sin(t * w) * 0.015); break;
         default: break;
       }
